@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-import trio
+import asyncio
 from camoufox.async_api import AsyncCamoufox
 
 from downloader import download_photo, is_downloaded
@@ -108,7 +108,7 @@ async def amain(args) -> int:
 def main(argv=None) -> int:
     """Entry point: parse args lalu jalankan pipeline async."""
     args = parse_args(argv)
-    return trio.run(amain, args)
+    return asyncio.run(amain(args))
 
 
 if __name__ == "__main__":

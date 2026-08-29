@@ -1,0 +1,2 @@
+# URL takson — satu per baris (contoh: Trimeresurus insularis, spesies ular)
+https://www.inaturalist.org/observations?taxon_id=146509

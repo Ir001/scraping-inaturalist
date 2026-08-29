@@ -65,7 +65,7 @@ def parse_observation_json(data: dict, taxon_id: int, taxon_name: str,
 
 
 # --- Lapisan network: session camoufox (hanya di sini yang menyentuh network) ---
-import trio
+import asyncio
 
 
 async def fetch_taxon_name(request, taxon_id: int) -> str:
@@ -95,4 +95,4 @@ async def collect_observations(request, taxon_id: int, taxon_name: str,
         if not data.get("results") or len(observations) >= total_results(data):
             return observations
         page_num += 1
-        await trio.sleep(delay)
+        await asyncio.sleep(delay)
