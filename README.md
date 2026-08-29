@@ -1,27 +1,27 @@
 # iNaturalist Snake Image Scraper
 
-CLI Python untuk mengunduh otomatis gambar ular (atau takson lain) dari
-[iNaturalist](https://www.inaturalist.org) berdasarkan daftar URL takson di
-`list_url.txt`. Setiap URL berisi satu `taxon_id` (contoh:
+A Python CLI that automatically downloads snake images (or any other taxon) from
+[iNaturalist](https://www.inaturalist.org) based on a list of taxon URLs in
+`list_url.txt`. Each URL contains one `taxon_id` (e.g.
 `https://www.inaturalist.org/observations?taxon_id=146509` = *Trimeresurus insularis*).
 
-Semua observasi pada tiap takson di-paginate penuh, seluruh foto di-download,
-plus metadata per foto disimpan sebagai `metadata.jsonl` dan `metadata.csv`.
+All observations for each taxon are fully paginated, every photo is downloaded,
+and per-photo metadata is saved as `metadata.jsonl` and `metadata.csv`.
 
-## Arsitektur
+## Architecture
 
-| File | Peran |
+| File | Role |
 |---|---|
-| [cli.py](cli.py) | Entry point, argumen CLI, orchestrasi download + metadata |
-| [extractor.py](extractor.py) | Parsing respons API iNaturalist + paginasi via session camoufox |
-| [downloader.py](downloader.py) | Download file foto via `httpx` dengan retry & resume |
-| [selfcheck.py](selfcheck.py) | Self-check tanpa framework (assert murni) |
+| [cli.py](cli.py) | Entry point, CLI arguments, download orchestration + metadata |
+| [extractor.py](extractor.py) | iNaturalist API response parsing + pagination via a camoufox session |
+| [downloader.py](downloader.py) | Photo file download via `httpx` with retry & resume |
+| [selfcheck.py](selfcheck.py) | Framework-free self-check (plain asserts) |
 
-## Persyaratan
+## Requirements
 
-- Python 3.14 atau 3.12
+- Python 3.14 or 3.12
 - `git`
-- Koneksi internet (unduh binary browser + foto)
+- Internet connection (to download the browser binary + photos)
 
 ## Git Clone
 
@@ -30,60 +30,60 @@ git clone git@github.com:Ir001/scraping-inaturalist.git
 cd scraping-inaturalist
 ```
 
-## Cara Install Library
+## Installing Libraries
 
-Buat virtual environment lalu install dependensi dari `requirements.txt`:
+Create a virtual environment and install dependencies from `requirements.txt`:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-> ⚠️ Run pertama akan mengunduh binary browser Camoufox (~100 MB) secara
-> otomatis saat CLI dijalankan pertama kali. Bersabar — hanya sekali.
+> ⚠️ The first run downloads the Camoufox browser binary (~100 MB)
+> automatically the first time the CLI is executed. Be patient — it only happens once.
 
-> Jika Python 3.14 bermasalah saat `pip install`, gunakan Python 3.12:
-> `uv python install 3.12 && uv venv --python 3.12 .venv` lalu ulangi `pip install`.
+> If Python 3.14 causes problems during `pip install`, use Python 3.12:
+> `uv python install 3.12 && uv venv --python 3.12 .venv`, then re-run `pip install`.
 
-## Cara Menjalankan
+## Usage
 
-### 1. Siapkan daftar URL
+### 1. Prepare the URL list
 
-Isi `list_url.txt` — satu URL per baris (baris `#` = komentar, diabaikan):
+Fill `list_url.txt` — one URL per line (`#` lines are comments and are ignored):
 
 ```
-# URL takson — satu per baris
+# Taxon URLs — one per line
 https://www.inaturalist.org/observations?taxon_id=146509
 ```
 
-### 2. Jalankan CLI
+### 2. Run the CLI
 
 ```bash
 .venv/bin/python cli.py --input list_url.txt --out downloads
 ```
 
-Hasil: folder `downloads/<taxon-slug>/` berisi foto + metadata.
+Result: a `downloads/<taxon-slug>/` folder containing photos + metadata.
 
-### Opsi CLI
+### CLI Options
 
-| Flag | Default | Fungsi |
+| Flag | Default | Purpose |
 |---|---|---|
-| `--input PATH` | `list_url.txt` | File berisi daftar URL takson |
-| `--out PATH` | `downloads` | Folder output |
-| `--limit N` | tanpa batas | Batasi jumlah observasi per takson (untuk uji cepat) |
-| `--delay DETIK` | `1.5` | Jeda antar request API (politesse) |
-| `--size {original,medium}` | `original` | Ukuran foto (medium jauh lebih ringan) |
-| `--quiet` | off | Sembunyikan log progress |
+| `--input PATH` | `list_url.txt` | File containing the taxon URL list |
+| `--out PATH` | `downloads` | Output folder |
+| `--limit N` | unlimited | Limit observations per taxon (for quick testing) |
+| `--delay SECONDS` | `1.5` | Delay between API requests (politeness) |
+| `--size {original,medium}` | `original` | Photo size (medium is much lighter) |
+| `--quiet` | off | Hide progress log |
 
-### Contoh
+### Examples
 
-Uji cepat — 5 foto ukuran medium:
+Quick test — 5 photos at medium size:
 
 ```bash
 .venv/bin/python cli.py --input list_url.txt --out downloads --limit 5 --size medium
 ```
 
-Download penuh semua foto asli dari semua URL di `list_url.txt`:
+Full download of all original photos from every URL in `list_url.txt`:
 
 ```bash
 .venv/bin/python cli.py --input list_url.txt --out downloads
@@ -91,29 +91,29 @@ Download penuh semua foto asli dari semua URL di `list_url.txt`:
 
 ### Resume
 
-CLI aman diinterupsi (Ctrl+C) dan dijalankan ulang — file foto yang sudah
-terunduh akan dilewati (tidak di-download ulang).
+The CLI can be safely interrupted (Ctrl+C) and re-run — photos already
+downloaded are skipped (not re-downloaded).
 
-## Struktur Output
+## Output Structure
 
 ```
 downloads/
   <taxon-slug>/
-    <obs_id>_<idx>_<species-slug>.jpg   # foto
-    metadata.jsonl                       # 1 baris JSON per foto
-    metadata.csv                         # kolom sama dengan jsonl
+    <obs_id>_<idx>_<species-slug>.jpg   # photo
+    metadata.jsonl                       # one JSON line per photo
+    metadata.csv                         # same columns as jsonl
 ```
 
-Contoh baris `metadata.jsonl`:
+Example `metadata.jsonl` line:
 
 ```json
 {"taxon_id": 146509, "taxon_name": "Trimeresurus insularis", "observation_id": 116641, "species_name": "Trimeresurus insularis", "photo_url": "https://static.inaturalist.org/photos/167065/medium.JPG", "filename": "116641_0_trimeresurus-insularis.jpg"}
 ```
 
-## Menjalankan Self-Check
+## Running the Self-Check
 
 ```bash
 .venv/bin/python selfcheck.py
 ```
 
-Expected: semua `ok: ...` diikuti `ALL PASS`.
+Expected: all `ok: ...` lines followed by `ALL PASS`.
