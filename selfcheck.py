@@ -94,6 +94,52 @@ def test_is_downloaded():
         assert not is_downloaded(Path(tmp) / "missing.jpg")
 
 
+def test_read_taxon_ids():
+    from cli import read_taxon_ids
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "urls.txt"
+        p.write_text(
+            "# komentar\n"
+            "https://www.inaturalist.org/observations?taxon_id=146509\n"
+            "\n"
+            "https://www.inaturalist.org/observations?taxon_id=260 (colubrids)\n"
+            "bukan-url\n"
+        )
+        assert read_taxon_ids(p) == [146509, 260]
+
+
+def test_photo_filename():
+    from cli import photo_filename
+    from extractor import Observation
+
+    obs = Observation(146509, "Trimeresurus insularis", 1001,
+                      "Trimeresurus insularis",
+                      "https://x/1.jpg", 0, "jpg")
+    assert photo_filename(obs) == "1001_0_trimeresurus-insularis.jpg"
+
+
+def test_metadata_writers():
+    from cli import write_metadata_csv, write_metadata_jsonl
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        fields = ["observation_id", "filename"]
+        write_metadata_csv(base / "m.csv", {"observation_id": 1, "filename": "a.jpg"}, fields)
+        write_metadata_csv(base / "m.csv", {"observation_id": 2, "filename": "b.jpg"}, fields)
+        csv_text = (base / "m.csv").read_text()
+        assert csv_text.splitlines()[0] == "observation_id,filename"
+        assert len(csv_text.splitlines()) == 3
+
+        write_metadata_jsonl(base / "m.jsonl", {"observation_id": 1, "filename": "a.jpg"})
+        write_metadata_jsonl(base / "m.jsonl", {"observation_id": 2, "filename": "b.jpg"})
+        lines = (base / "m.jsonl").read_text().splitlines()
+        assert len(lines) == 2
+        assert json.loads(lines[1])["observation_id"] == 2
+
+
 def test_parse_observation_json():
     from extractor import Observation, parse_observation_json
 
@@ -126,6 +172,7 @@ if __name__ == "__main__":
     for fn in [test_slugify, test_total_results,
                test_photo_url_for_size, test_parse_observation_json,
                test_download_photo, test_download_photo_retry_then_succeed,
-               test_is_downloaded]:
+               test_is_downloaded,
+               test_read_taxon_ids, test_photo_filename, test_metadata_writers]:
         run(fn.__name__, fn)
     print("ALL PASS")
