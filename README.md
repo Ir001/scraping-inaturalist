@@ -26,7 +26,7 @@ plus metadata per foto disimpan sebagai `metadata.jsonl` dan `metadata.csv`.
 ## Git Clone
 
 ```bash
-git clone <url-remote>.git
+git clone git@github.com:Ir001/scraping-inaturalist.git
 cd scraping-inaturalist
 ```
 
