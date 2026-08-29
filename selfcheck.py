@@ -40,6 +40,60 @@ def test_photo_url_for_size():
     assert photo_url_for_size({}, "original") is None
 
 
+def test_download_photo():
+    import httpx
+    from downloader import download_photo
+
+    # Mock transport: putuskan respons tanpa network asli
+    def handler(request):
+        return httpx.Response(200, content=b"\xff\xd8fake-jpeg")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / "photo.jpg"
+        result = download_photo("https://static.inaturalist.org/photos/1/original.jpg",
+                                dest, client=client)
+        assert result == dest
+        assert dest.read_bytes() == b"\xff\xd8fake-jpeg"
+
+
+def test_download_photo_retry_then_succeed():
+    import httpx
+    from downloader import download_photo
+
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            return httpx.Response(500)
+        return httpx.Response(200, content=b"ok")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / "photo.jpg"
+        result = download_photo("https://example.com/a.jpg", dest, client=client,
+                                retries=5, backoff=0.01)
+        assert result == dest
+        assert calls["n"] == 3
+
+
+def test_is_downloaded():
+    from downloader import is_downloaded
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        empty = Path(tmp) / "empty.jpg"
+        empty.touch()
+        full = Path(tmp) / "full.jpg"
+        full.write_bytes(b"data")
+        assert not is_downloaded(empty)
+        assert is_downloaded(full)
+        assert not is_downloaded(Path(tmp) / "missing.jpg")
+
+
 def test_parse_observation_json():
     from extractor import Observation, parse_observation_json
 
@@ -70,6 +124,8 @@ def test_parse_observation_json():
 
 if __name__ == "__main__":
     for fn in [test_slugify, test_total_results,
-               test_photo_url_for_size, test_parse_observation_json]:
+               test_photo_url_for_size, test_parse_observation_json,
+               test_download_photo, test_download_photo_retry_then_succeed,
+               test_is_downloaded]:
         run(fn.__name__, fn)
     print("ALL PASS")
