@@ -62,3 +62,37 @@ def parse_observation_json(data: dict, taxon_id: int, taxon_name: str,
             observations.append(Observation(taxon_id, taxon_name, obs_id,
                                             species_name, url, i, ext))
     return observations
+
+
+# --- Lapisan network: session camoufox (hanya di sini yang menyentuh network) ---
+import trio
+
+
+async def fetch_taxon_name(request, taxon_id: int) -> str:
+    """Ambil nama takson dari /v1/taxa/{id}; fallback 'taxon-{id}' bila gagal."""
+    resp = await request.get(f"https://api.inaturalist.org/v1/taxa/{taxon_id}")
+    data = await resp.json()
+    taxon = (data.get("results") or [{}])[0]
+    return taxon.get("name") or f"taxon-{taxon_id}"
+
+
+async def collect_observations(request, taxon_id: int, taxon_name: str,
+                               limit: int | None, delay: float,
+                               size: str) -> list[Observation]:
+    """Paginate semua observasi satu takson; berhenti saat semua total_results terambil."""
+    observations = []
+    page_num = 1
+    while True:
+        url = (f"https://api.inaturalist.org/v1/observations"
+               f"?taxon_id={taxon_id}&page={page_num}&per_page=200&order=asc&order_by=id")
+        resp = await request.get(url)
+        if resp.status != 200:
+            raise RuntimeError(f"API status {resp.status} untuk {url}")
+        data = await resp.json()
+        observations.extend(parse_observation_json(data, taxon_id, taxon_name, size))
+        if limit is not None and len(observations) >= limit:
+            return observations[:limit]
+        if not data.get("results") or len(observations) >= total_results(data):
+            return observations
+        page_num += 1
+        await trio.sleep(delay)

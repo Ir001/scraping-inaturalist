@@ -3,9 +3,18 @@ import argparse
 import csv
 import json
 import re
+import sys
 from pathlib import Path
 
-from extractor import Observation, slugify
+import trio
+from camoufox.async_api import AsyncCamoufox
+
+from downloader import download_photo, is_downloaded
+from extractor import (Observation, collect_observations, fetch_taxon_name,
+                       slugify)
+
+METADATA_FIELDS = ["taxon_id", "taxon_name", "observation_id", "species_name",
+                   "photo_url", "filename"]
 
 
 def read_taxon_ids(path: Path) -> list[int]:
@@ -56,11 +65,50 @@ def parse_args(argv=None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _log(args, message: str) -> None:
+    """Tulis progress ke stderr kecuali --quiet."""
+    if not args.quiet:
+        print(message, file=sys.stderr)
+
+
+async def amain(args) -> int:
+    """Pipeline utama: tiap takson → paginate → download → metadata."""
+    total_ok = total_skipped = total_failed = 0
+    async with AsyncCamoufox(headless=True) as browser:
+        context = await browser.new_context()
+        request = context.request
+        for taxon_id in read_taxon_ids(Path(args.input)):
+            _log(args, f"Takson {taxon_id}: mengambil nama & observasi...")
+            taxon_name = await fetch_taxon_name(request, taxon_id)
+            folder = Path(args.out) / slugify(taxon_name)
+            folder.mkdir(parents=True, exist_ok=True)
+            observations = await collect_observations(
+                request, taxon_id, taxon_name, args.limit, args.delay, args.size)
+            for obs in observations:
+                dest = folder / photo_filename(obs)
+                if is_downloaded(dest):
+                    total_skipped += 1
+                    continue
+                if download_photo(obs.photo_url, dest):
+                    row = {"taxon_id": obs.taxon_id, "taxon_name": obs.taxon_name,
+                           "observation_id": obs.observation_id,
+                           "species_name": obs.species_name,
+                           "photo_url": obs.photo_url, "filename": dest.name}
+                    write_metadata_jsonl(folder / "metadata.jsonl", row)
+                    write_metadata_csv(folder / "metadata.csv", row, METADATA_FIELDS)
+                    total_ok += 1
+                    _log(args, f"  ok: {dest.name}")
+                else:
+                    total_failed += 1
+                    _log(args, f"  gagal: {dest.name}")
+        _log(args, f"selesai: {total_ok} diunduh, {total_skipped} dilewati, {total_failed} gagal")
+    return 0 if total_failed == 0 else 1
+
+
 def main(argv=None) -> int:
     """Entry point: parse args lalu jalankan pipeline async."""
     args = parse_args(argv)
-    # amain diimplementasikan di Task 5 (camoufox).
-    return 0
+    return trio.run(amain, args)
 
 
 if __name__ == "__main__":
